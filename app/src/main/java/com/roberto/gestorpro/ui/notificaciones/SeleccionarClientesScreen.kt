@@ -75,6 +75,7 @@ fun SeleccionarClientesScreen(
 ) {
     val clientes by clienteViewModel.clientes.collectAsStateWithLifecycle()
     val morososIds by clienteViewModel.morososIds.collectAsStateWithLifecycle()
+    val impagosIds by clienteViewModel.impagosIds.collectAsStateWithLifecycle()
 
     var filtroSeleccionado by rememberSaveable(
         stateSaver = Saver<FiltroClientes, String>(
@@ -122,6 +123,8 @@ fun SeleccionarClientesScreen(
                 FiltroClientes.TODOS -> cliente.estado != EstadoCliente.ARCHIVADO
                 FiltroClientes.ACTIVO -> cliente.estado == EstadoCliente.ACTIVO
                 FiltroClientes.MOROSO -> cliente.idCliente in morososIds
+                FiltroClientes.POR_IMPAGO ->
+                    cliente.estado == EstadoCliente.ACTIVO && cliente.idCliente in impagosIds
                 FiltroClientes.BAJA -> cliente.estado == EstadoCliente.BAJA
                 FiltroClientes.ARCHIVADO -> cliente.estado == EstadoCliente.ARCHIVADO
             }
@@ -138,6 +141,7 @@ fun SeleccionarClientesScreen(
     val totalClientes = clientes.count { it.estado != EstadoCliente.ARCHIVADO }
     val totalActivos = clientes.count { it.estado == EstadoCliente.ACTIVO }
     val totalMorosos = morososIds.size
+    val totalImpagos = impagosIds.size
     val totalBajas = clientes.count { it.estado == EstadoCliente.BAJA }
     val totalArchivados = clientes.count { it.estado == EstadoCliente.ARCHIVADO }
 
@@ -276,6 +280,13 @@ fun SeleccionarClientesScreen(
                     color = Color.Red,
                     seleccionado = filtroSeleccionado == FiltroClientes.MOROSO,
                     onClick = { filtroSeleccionado = FiltroClientes.MOROSO }
+                )
+                FilterChipItem(
+                    titulo = "Por impago",
+                    cantidad = totalImpagos,
+                    color = Color(0xFFD32F2F),
+                    seleccionado = filtroSeleccionado == FiltroClientes.POR_IMPAGO,
+                    onClick = { filtroSeleccionado = FiltroClientes.POR_IMPAGO }
                 )
                 FilterChipItem(
                     titulo = "Archivados",

@@ -1,5 +1,46 @@
 # CONTEXTO_PROYECTO.md — Documento de traspaso a nueva IA
 
+> ## 🟢 ACTUALIZACIÓN 2026-12-28 — FILTRO "POR IMPAGO" EN CLIENTES ADMIN (VIGENTE)
+>
+> **Este bloque es el VIGENTE para este cambio** y SUPERSEDE, solo en lo relativo a filtros de clientes
+> y versión de `:app`, los bloques anteriores. Las decisiones del bloque 2026-09-18 siguen vigentes en
+> todo lo demás.
+>
+> ### Decisión funcional (cerrada)
+> - `:app` incorpora el chip **"Por impago"** en la lista de clientes y en el selector de clientes de
+>   notificaciones.
+> - **"Por impago"** = clientes `ACTIVO`, no exentos, con el período actual vencido
+>   (`fechaFinActual < ahora`), respetando la etapa actual (`fechaBaja`). No depende de que el
+>   movimiento esté `PAGADO` o `PENDIENTE`.
+> - **"Morosos"** = unión en vivo de las dos causas (deuda pendiente o período vencido). Un
+>   `PENDIENTE` aún no vencido aparece solo en "Morosos"; una `BAJA` con deuda aparece solo en
+>   "Morosos"; los exentos no aparecen en ninguno.
+> - El cálculo reutiliza `MovimientoMorosidad.resultadoDe(...)`; no se modificó el motor de morosidad.
+>
+> ### Implementación
+> - `FiltroClientes.POR_IMPAGO` añadido al enum; `cumpleFiltroClientes` admite `impagosIds` con valor
+>   por defecto `emptySet()` para no romper llamadas/tests existentes.
+> - `ClienteViewModel` sustituye la lectura del flag persistido `obtenerIdsMorososRepo()` por una
+>   clasificación reactiva compartida (`clientes` + todos los movimientos + ticker de 1 minuto) que
+>   expone `morososIds` e `impagosIds` (`StateFlow<Set<Int>>`), calculada en `Dispatchers.Default` y
+>   activa solo mientras hay pantallas suscritas (`WhileSubscribed(5000)`).
+> - `ClientesScreen` y `SeleccionarClientesScreen` muestran el nuevo chip con contador y aplican el
+>   filtro; `SesionReservasScreen` sigue consumiendo `morososIds` sin cambios.
+> - **Sin cambios** en Room (sigue v21), Firestore/Rules/Functions, preferencias ni `:appCliente`.
+>
+> ### Versión y entrega
+> - `:app` pasa a **1.0.1 / versionCode 2** con el mismo `applicationId` (`com.roberto.gestorpro`) y la
+>   misma firma release (`keystore-admin.properties`). `:appCliente` permanece 1.0 / versionCode 1.
+> - Verificación: `:app:testDebugUnitTest` **221/221**, `:app:assembleDebug`,
+>   `:app:compileReleaseKotlin` y `:app:assembleRelease` OK.
+> - APK release firmado generado en `app/build/outputs/apk/release/app-release.apk`
+>   (21.000.382 B, SHA-256 `85C1C8EB93C13967DAB659DE4C5509784F4BF9E67A2B6563D07E02FF00F68C1B`,
+>   `apksigner` v2 OK, package/version verificados con `aapt2`). No se generó AAB ni se hizo
+>   commit/push/deploy.
+> - **Instalación:** el APK solo actualiza encima de una instalación existente si esta está firmada con
+>   la misma clave release del ADMIN. Si la instalación previa es debug u otra firma, requiere
+>   desinstalación (perdiendo datos locales) o reinstalación con la firma correcta.
+
 > ## 🟢 ACTUALIZACIÓN 2026-09-18 — BETA 1.0: FIRMA RELEASE VALIDADA Y AAB GENERADOS (ESTADO VIGENTE)
 >
 > **Este bloque es el VIGENTE.** Resume el estado real al 2026-09-18 y **SUPERSEDE** los enunciados de

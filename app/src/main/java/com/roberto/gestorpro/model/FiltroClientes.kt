@@ -45,6 +45,17 @@ enum class FiltroClientes {
     MOROSO,
 
     /**
+     * POR_IMPAGO
+     * ----------
+     * ✔ TIPO: constante (valor del enum FiltroClientes)
+     * Es el filtro que muestra solo los clientes ACTIVOS no exentos
+     * cuyo período actual ha vencido.
+     * Sirve para localizar los impagos por fecha sin incluir deudas pendientes
+     * de períodos aún vigentes.
+     */
+    POR_IMPAGO,
+
+    /**
      * BAJA
      * ----
      * ✔ TIPO: constante (valor del enum FiltroClientes)

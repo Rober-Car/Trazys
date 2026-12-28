@@ -1,5 +1,36 @@
 # Conversación GestorPro - Análisis Firestore Rules Límite 1000 Expresiones
 
+> ## 📝 REGISTRO DE DECISIONES 2026-12-28 — CHIP "POR IMPAGO" EN CLIENTES (ADMIN) — VIGENTE
+>
+> ### Decisión funcional (cerrada)
+> - Se añade el chip **"Por impago"** en la lista de clientes y en el selector de clientes de
+>   notificaciones de `:app`.
+> - **"Por impago"** = `ACTIVO` no exento con el período actual vencido (`fechaFinActual < ahora`) y
+>   etapa actual coherente (`fechaBaja`). No depende de `PAGADO`/`PENDIENTE` ni de `fechaPago`.
+> - **"Morosos"** = unión en vivo de morosidad por deuda o por fecha. Un `PENDIENTE` no vencido solo
+>   aparece en "Morosos"; una `BAJA` con deuda solo en "Morosos"; los exentos no aparecen en ninguno.
+> - Se reutiliza `MovimientoMorosidad.resultadoDe(...)`; no se reabre ni duplica la lógica de
+>   morosidad.
+>
+> ### Implementación y compatibilidad
+> - `FiltroClientes.POR_IMPAGO`; `cumpleFiltroClientes` con `impagosIds` por defecto `emptySet()`.
+> - `ClienteViewModel`: `morososIds` e `impagosIds` calculados en vivo combinando clientes,
+>   movimientos y un ticker de 1 minuto, en `Dispatchers.Default`, con `WhileSubscribed(5000)`; el
+>   cálculo se comparte entre pantallas.
+> - `ClientesScreen` y `SeleccionarClientesScreen`: nuevo chip "Por impago" con contador y filtro.
+>   `SesionReservasScreen` no se modificó y sigue usando `morososIds`.
+> - Sin cambios en Room v21, Firestore/Rules/Functions, preferencias ni `:appCliente`.
+> - `:app` pasa a **1.0.1 / versionCode 2**; `:appCliente` sigue 1.0 / versionCode 1.
+>
+> ### Verificación y entrega
+> - `:app:testDebugUnitTest` **221/221**, `:app:assembleDebug`, `:app:compileReleaseKotlin` y
+>   `:app:assembleRelease` OK.
+> - APK release firmado: `app/build/outputs/apk/release/app-release.apk` (21.000.382 B, SHA-256
+>   `85C1C8EB93C13967DAB659DE4C5509784F4BF9E67A2B6563D07E02FF00F68C1B`), v2 verificada con
+>   `apksigner`; package `com.roberto.gestorpro` versión 1.0.1/2 confirmada con `aapt2`.
+> - Sin AAB, sin commit/push y sin deploy. La actualización solo se instala encima si la app previa
+>   está firmada con la misma clave release del ADMIN.
+
 > ## 📝 REGISTRO DE DECISIONES 2026-09-18 — CIERRE BETA 1.0 (FIRMA + AAB + FUNCIONES) — VIGENTE
 >
 > **Sesión de cierre de la Beta 1.0.** Este bloque es el **vigente** y resume las decisiones y el estado

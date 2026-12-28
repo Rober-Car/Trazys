@@ -8,6 +8,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.roberto.gestorpro.data.entity.ClienteEntity
+import com.roberto.gestorpro.data.entity.MovimientoEntity
 import com.roberto.gestorpro.data.entity.ServicioEntity
 import com.roberto.gestorpro.data.entity.toCliente
 import com.roberto.gestorpro.data.firebase.AutenticacionRepository
@@ -24,14 +25,20 @@ import com.roberto.gestorpro.data.repository.ServicioRepository
 import com.roberto.gestorpro.model.Cliente
 import com.roberto.gestorpro.model.EstadoCliente
 import com.roberto.gestorpro.util.IdCliente
+import com.roberto.gestorpro.util.MovimientoMorosidad
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.File
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -229,16 +236,50 @@ class ClienteViewModel @Inject constructor(
             initialValue = emptyList()
         )
 
+    private val clasificacionMorosidad = combine(
+        clienteRepository.obtenerClientesRepo(),
+        movimientoRepository.obtenerTodosLosMovimientos(),
+        flujoAhoraMorosidad()
+    ) { clientes, movimientos, ahora ->
+        clasificarMorosidad(
+            clientes = clientes,
+            movimientos = movimientos,
+            ahora = maxOf(ahora, System.currentTimeMillis())
+        )
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = ClasificacionMorosidad()
+        )
+
     /**
      * morososIds
      * ----------
      * ✔ TIPO: propiedad (val) → StateFlow<Set<Int>>
-     * Es el flujo que contiene los IDs de los clientes que son morosos.
+     * Es el flujo que contiene los IDs de los clientes morosos calculados en vivo.
      * Sirve para que la lista de clientes pueda filtrar y marcar visualmente
-     * a los clientes morosos calculando su estado desde los movimientos.
+     * a los clientes morosos por deuda o por fecha.
      */
-    val morososIds = clienteRepository.obtenerIdsMorososRepo()
-        .map { it.toSet() }
+    val morososIds = clasificacionMorosidad
+        .map { it.morososIds }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptySet()
+        )
+
+    /**
+     * impagosIds
+     * ----------
+     * ✔ TIPO: propiedad (val) → StateFlow<Set<Int>>
+     * Es el flujo que contiene los IDs de los clientes ACTIVOS no exentos
+     * cuyo período actual ha vencido.
+     * Sirve para filtrar los impagos por fecha sin incluir deudas vigentes.
+     */
+    val impagosIds = clasificacionMorosidad
+        .map { it.impagosIds }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
@@ -1160,3 +1201,62 @@ internal fun podarSeleccion(
     idsExistentes: Set<Int>
 ): Set<Int> =
     seleccion intersect idsExistentes
+
+/**
+ * ClasificacionMorosidad
+ * ----------------------
+ * Agrupa los IDs de clientes morosos y de clientes con impago por fecha
+ * para compartir un único cálculo reactivo entre las pantallas suscritas.
+ */
+private data class ClasificacionMorosidad(
+    val morososIds: Set<Int> = emptySet(),
+    val impagosIds: Set<Int> = emptySet()
+)
+
+/**
+ * flujoAhoraMorosidad
+ * -------------------
+ * Emite la hora actual al suscribirse y cada minuto mientras siga activo.
+ * Sirve para que la morosidad por fecha evolucione sin cambios en Room.
+ */
+private fun flujoAhoraMorosidad() = flow {
+    while (true) {
+        emit(System.currentTimeMillis())
+        delay(60_000L)
+    }
+}
+
+/**
+ * clasificarMorosidad
+ * -------------------
+ * Calcula en una sola pasada los IDs de morosos (deuda o fecha) y de impagos
+ * por fecha (ACTIVOS no exentos con período vencido) usando el motor único.
+ */
+private fun clasificarMorosidad(
+    clientes: List<ClienteEntity>,
+    movimientos: List<MovimientoEntity>,
+    ahora: Long
+): ClasificacionMorosidad {
+    val movimientosPorCliente = movimientos.groupBy { it.idCliente }
+    val morosos = mutableSetOf<Int>()
+    val impagos = mutableSetOf<Int>()
+    clientes.forEach { cliente ->
+        val resultado = MovimientoMorosidad.resultadoDe(
+            estado = cliente.estado,
+            movimientos = movimientosPorCliente[cliente.idCliente].orEmpty(),
+            ahora = ahora,
+            exentoMorosidad = cliente.exentoMorosidad,
+            inicioEtapa = cliente.fechaBaja
+        )
+        if (resultado.moroso) {
+            morosos += cliente.idCliente
+            if (resultado.morosoPorFecha) {
+                impagos += cliente.idCliente
+            }
+        }
+    }
+    return ClasificacionMorosidad(
+        morososIds = morosos,
+        impagosIds = impagos
+    )
+}

@@ -105,15 +105,17 @@ private fun etiquetaFiltroCuenta(opcion: FiltroCuenta): String = when (opcion) {
 /**
  * cumpleFiltroClientes
  * --------------------
- * Predicado PURo que combina el filtro de VINCULACIÓN (derivado de firebaseUid)
- * con el de ESTADO administrativo. Solo determina la lista visible: no modifica
- * ningún dato del cliente ni crea estados nuevos.
+ * Predicado PURO que combina el filtro de VINCULACIÓN (derivado de firebaseUid)
+ * con el de ESTADO administrativo (incluidos morosos e impagos por fecha).
+ * Solo determina la lista visible: no modifica ningún dato del cliente ni crea
+ * estados nuevos.
  */
 internal fun cumpleFiltroClientes(
     cliente: Cliente,
     cuenta: FiltroCuenta,
     estado: FiltroClientes,
-    morososIds: Set<Int>
+    morososIds: Set<Int>,
+    impagosIds: Set<Int> = emptySet()
 ): Boolean {
     val cuentaOk = when (cuenta) {
         FiltroCuenta.TODOS -> true
@@ -124,6 +126,8 @@ internal fun cumpleFiltroClientes(
         FiltroClientes.TODOS -> cliente.estado != EstadoCliente.ARCHIVADO
         FiltroClientes.ACTIVO -> cliente.estado == EstadoCliente.ACTIVO
         FiltroClientes.MOROSO -> cliente.idCliente in morososIds
+        FiltroClientes.POR_IMPAGO ->
+            cliente.estado == EstadoCliente.ACTIVO && cliente.idCliente in impagosIds
         FiltroClientes.BAJA -> cliente.estado == EstadoCliente.BAJA
         FiltroClientes.ARCHIVADO -> cliente.estado == EstadoCliente.ARCHIVADO
     }
@@ -172,6 +176,7 @@ fun ClientesScreen(
     val clientes by viewModel.clientes.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
     val morososIds by viewModel.morososIds.collectAsStateWithLifecycle()
+    val impagosIds by viewModel.impagosIds.collectAsStateWithLifecycle()
 
     // Modo selección múltiple (lista de clientes)
     val modoSeleccion by viewModel.modoSeleccionClientes.collectAsStateWithLifecycle()
@@ -208,7 +213,8 @@ fun ClientesScreen(
                 cliente = cliente,
                 cuenta = filtroCuenta,
                 estado = filtroSeleccionado,
-                morososIds = morososIds
+                morososIds = morososIds,
+                impagosIds = impagosIds
             )
         }
         .filter { cliente ->
@@ -245,6 +251,7 @@ fun ClientesScreen(
     val totalClientes = clientes.count { it.estado != EstadoCliente.ARCHIVADO }
     val totalActivos = clientes.count { it.estado == EstadoCliente.ACTIVO }
     val totalMorosos = morososIds.size
+    val totalImpagos = impagosIds.size
     val totalBajas = clientes.count { it.estado == EstadoCliente.BAJA }
     val totalArchivados = clientes.count { it.estado == EstadoCliente.ARCHIVADO }
 
@@ -395,6 +402,13 @@ fun ClientesScreen(
                     color = Color.Red,
                     seleccionado = filtroSeleccionado == FiltroClientes.MOROSO,
                     onClick = { filtroSeleccionado = FiltroClientes.MOROSO }
+                )
+                FilterChipItem(
+                    titulo = "Por impago",
+                    cantidad = totalImpagos,
+                    color = Color(0xFFD32F2F),
+                    seleccionado = filtroSeleccionado == FiltroClientes.POR_IMPAGO,
+                    onClick = { filtroSeleccionado = FiltroClientes.POR_IMPAGO }
                 )
                 FilterChipItem(
                     titulo = "Archivados",
