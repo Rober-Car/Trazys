@@ -1,5 +1,35 @@
 # CONTEXTO_PROYECTO.md — Documento de traspaso a nueva IA
 
+> ## ACTUALIZACIÓN 2026-12-29 — DNI/DOCUMENTO EN TEXTO LIBRE (VIGENTE)
+>
+> **Este bloque es el VIGENTE para la validación de DNI/documento en `:app` y `:appCliente`.**
+> Supersede solo en eso al bloque 2026-12-28, que sigue vigente para el chip "Por impago" y la
+> versión 1.0.1 de `:app`.
+>
+> ### Decisión funcional (cerrada)
+> - El DNI/documento es obligatorio, de texto libre y único por centro (se mantiene el índice
+>   Firestore existente).
+> - Se admite cualquier formato (DNI, NIE, pasaporte, `SIN DNI`, etc.). Solo se rechazan texto
+>   vacío/solo espacios y el carácter `/`, porque Firestore no permite `/` en el ID del documento
+>   de índice.
+> - Se mantiene la normalización `trim().uppercase()` en Admin y la clave del índice
+>   `{negocioId}_{dni}`.
+>
+> ### Implementación
+> - Admin: `AñadirClienteScreen.esDniValido` ya no usa regex; los dos guardados usan
+>   `dni.trim().uppercase()`.
+> - Cliente: `MainViewModel` sustituye las dos comprobaciones regex (`guardarPerfilPendiente` y
+>   vinculación) por `isBlank() || contains('/')`.
+> - Mensajes `error_dni_formato` actualizados en ES/EN.
+> - **Sin cambios** en Room (v21), Firestore/Rules/Functions, repositorios, versiones
+>   (`:app` 1.0.1/2 y `:appCliente` 1.0/1) ni en el chip "Por impago".
+>
+> ### Verificación
+> - `:app:testDebugUnitTest`, `:appCliente:testDebugUnitTest`, `:app:assembleDebug` y
+>   `:appCliente:assembleDebug` con `--rerun-tasks`: **BUILD SUCCESSFUL**.
+> - Sin commit/push/deploy ni APK release nuevo; pendiente prueba manual del usuario (alta con
+>   `SIN DNI`, pasaporte y vinculación/registro en Cliente).
+
 > ## 🟢 ACTUALIZACIÓN 2026-12-28 — FILTRO "POR IMPAGO" EN CLIENTES ADMIN (VIGENTE)
 >
 > **Este bloque es el VIGENTE para este cambio** y SUPERSEDE, solo en lo relativo a filtros de clientes

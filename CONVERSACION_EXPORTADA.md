@@ -1,5 +1,29 @@
 # Conversación GestorPro - Análisis Firestore Rules Límite 1000 Expresiones
 
+> ## REGISTRO DE DECISIONES 2026-12-29 — DNI/DOCUMENTO EN TEXTO LIBRE — VIGENTE
+>
+> ### Decisión funcional (cerrada)
+> - El DNI/documento es obligatorio, de texto libre y único por centro; se mantiene el índice
+>   Firestore existente (`{negocioId}_{dni}` normalizado con `trim().uppercase()`).
+> - Se admite cualquier formato (DNI, NIE, pasaporte, `SIN DNI`, etc.). Solo se rechazan texto
+>   vacío/solo espacios y el carácter `/`, porque Firestore no permite `/` en el ID del documento
+>   de índice.
+> - El mínimo cambio se aplica en Admin y en Cliente (perfil pendiente y vinculación), sin tocar
+>   Room, Rules, Functions, repositorios ni versiones.
+>
+> ### Implementación
+> - `AñadirClienteScreen.esDniValido` sin regex; guardados con `dni.trim().uppercase()`.
+> - `MainViewModel`: las dos regex pasan a `isBlank() || contains('/')`.
+> - `error_dni_formato` actualizado en `values/strings.xml` y `values-en/strings.xml`.
+> - Se mantiene la validación de duplicados existente; `SIN DNI` repetido devuelve el error de
+>   DNI ya registrado.
+>
+> ### Verificación y estado
+> - `:app:testDebugUnitTest`, `:appCliente:testDebugUnitTest`, `:app:assembleDebug` y
+>   `:appCliente:assembleDebug` con `--rerun-tasks`: **BUILD SUCCESSFUL**.
+> - Sin commit/push/deploy ni APK release nuevo; pendiente prueba manual del usuario (alta con
+>   `SIN DNI`, pasaporte y vinculación/registro en Cliente).
+
 > ## 📝 REGISTRO DE DECISIONES 2026-12-28 — CHIP "POR IMPAGO" EN CLIENTES (ADMIN) — VIGENTE
 >
 > ### Decisión funcional (cerrada)

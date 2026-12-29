@@ -85,7 +85,7 @@
     <string name="vinculacion_error_permisos">No tienes permisos para esta operación. Revisa el código y el DNI</string>
     <string name="vinculacion_error_sin_conexion">No hay conexión con el servidor. Comprueba tu conexión a Internet</string>
     <string name="vinculacion_aviso_requiere_perfil">No encontramos una ficha con este DNI. Puedes registrarte ahora y después te vincularemos automáticamente a este centro.</string>
-    <string name="error_dni_formato">El DNI debe tener 8 dígitos y una letra</string>
+    <string name="error_dni_formato">Introduce un DNI u otro documento válido</string>
 
     <!-- ===== Incorporación: Completar perfil ===== -->
     <string name="perfil_titulo_completar">Completa tu registro</string>

@@ -1099,7 +1099,7 @@ fun AñadirClienteScreen(
                                 apellidos = apellidos,
                                 // El DNI se normaliza a mayúsculas para que la comprobación
                                 // de duplicados (WHERE dni = :dni) sea fiable en la base de datos.
-                                dni = dni.uppercase(),
+                                dni = dni.trim().uppercase(),
                                 telefono = telefono,
                                 email = email,
                                 foto = foto,
@@ -1167,7 +1167,7 @@ fun AñadirClienteScreen(
                                 nombre = nombre,
                                 apellidos = apellidos,
                                 // El DNI también se guarda en mayúsculas en el alta por coherencia.
-                                dni = dni.uppercase(),
+                                dni = dni.trim().uppercase(),
                                 telefono = telefono,
                                 email = email,
                                 foto = foto,
@@ -1473,12 +1473,13 @@ private fun millisUtcAMedianocheLocal(utcMillis: Long): Long {
  * esDniValido
  * -----------
  * ✔ TIPO: función privada (private fun) → Boolean
- * Es la función que valida el formato de un DNI español.
- * Sirve para comprobar que el DNI tenga 8 dígitos y una letra (sin verificar la letra
- * de control) antes de guardarlo, permitiendo DNIs de prueba inventados.
+ * Comprueba que el DNI o documento no esté vacío y no contenga '/'.
+ * Sirve para aceptar cualquier formato de documento (DNI, NIE, pasaporte, etc.)
+ * antes de guardarlo; Firestore no permite '/' en el ID del índice.
  */
 private fun esDniValido(dni: String): Boolean {
-    return dni.matches(Regex("\\d{8}[A-Za-z]"))
+    val valor = dni.trim()
+    return valor.isNotEmpty() && !valor.contains('/')
 }
 
 /**

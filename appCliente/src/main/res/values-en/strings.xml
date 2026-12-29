@@ -85,7 +85,7 @@
     <string name="vinculacion_error_permisos">You do not have permission for this operation. Check the code and the ID</string>
     <string name="vinculacion_error_sin_conexion">No connection to the server. Check your Internet connection</string>
     <string name="vinculacion_aviso_requiere_perfil">We did not find a record for this ID. You can register now and we will link you to this center automatically afterwards.</string>
-    <string name="error_dni_formato">The ID must have 8 digits and one letter</string>
+    <string name="error_dni_formato">Enter a valid ID or other document</string>
 
     <!-- ===== Onboarding: Complete profile ===== -->
     <string name="perfil_titulo_completar">Complete your registration</string>

@@ -546,7 +546,7 @@ class MainViewModel @Inject constructor(
         if (perfil.nombre.isBlank() || perfil.apellidos.isBlank()) {
             return texto(R.string.perfil_error_nombre_apellidos)
         }
-        if (!perfil.dni.matches(Regex("\\d{8}[A-Za-z]"))) {
+        if (perfil.dni.isBlank() || perfil.dni.contains('/')) {
             return texto(R.string.error_dni_formato)
         }
         if (perfil.telefono.isBlank()) {
@@ -596,7 +596,7 @@ class MainViewModel @Inject constructor(
                 texto(R.string.vinculacion_error_codigo_vacio)
             )
         }
-        if (!dni.matches(Regex("\\d{8}[A-Za-z]"))) {
+        if (dni.isBlank() || dni.contains('/')) {
             return ResultadoVinculacionUI(
                 TipoResultadoVinculacion.ERROR,
                 texto(R.string.error_dni_formato)
