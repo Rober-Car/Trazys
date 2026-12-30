@@ -13,6 +13,14 @@
       "firebase.json",
       "**/.*",
       "**/node_modules/**"
+    ],
+    "rewrites": [
+      { "source": "/login", "destination": "/index.html" },
+      { "source": "/registro", "destination": "/index.html" },
+      { "source": "/admin", "destination": "/index.html" },
+      { "source": "/admin/**", "destination": "/index.html" },
+      { "source": "/cliente", "destination": "/index.html" },
+      { "source": "/cliente/**", "destination": "/index.html" }
     ]
   }
 }

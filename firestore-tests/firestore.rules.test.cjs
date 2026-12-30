@@ -5858,3 +5858,490 @@ test("PRUEBA 192: sin autenticacion no se puede leer ni guardar la configuracion
         })
     );
 });
+
+test("PRUEBA 193: el ADMIN propietario crea, lee, actualiza y elimina un gasto -> ALLOW", async () => {
+    const admin = "admin-gasto-193";
+    const negocioId = "negocio-gasto-193";
+    const idGasto = 193000001;
+    await seedAdminNotif(admin, negocioId);
+    const db = testEnvironment.authenticatedContext(admin).firestore();
+    const gasto = {
+        negocioId,
+        idGasto,
+        concepto: "Alquiler",
+        importe: 500,
+        fecha: 1798498800000,
+        observaciones: "Enero"
+    };
+    await assertSucceeds(setDoc(doc(db, "gastos", String(idGasto)), gasto));
+    await assertSucceeds(getDoc(doc(db, "gastos", String(idGasto))));
+    await assertSucceeds(updateDoc(doc(db, "gastos", String(idGasto)), { importe: 550 }));
+    await assertSucceeds(deleteDoc(doc(db, "gastos", String(idGasto))));
+});
+
+test("PRUEBA 194: el ADMIN no puede crear un gasto con idGasto incoherente o sin campos -> DENY", async () => {
+    const admin = "admin-gasto-194";
+    const negocioId = "negocio-gasto-194";
+    await seedAdminNotif(admin, negocioId);
+    const db = testEnvironment.authenticatedContext(admin).firestore();
+    await assertFails(
+        setDoc(doc(db, "gastos", "194000001"), {
+            negocioId,
+            idGasto: 999,
+            concepto: "Alquiler",
+            importe: 500,
+            fecha: 1000
+        })
+    );
+    await assertFails(
+        setDoc(doc(db, "gastos", "194000002"), {
+            negocioId,
+            idGasto: 194000002,
+            concepto: "Alquiler",
+            importe: "500",
+            fecha: 1000
+        })
+    );
+});
+
+test("PRUEBA 195: el ADMIN no puede crear un gasto de otro negocio ni el CLIENTE acceder a gastos -> DENY", async () => {
+    const admin = "admin-gasto-195";
+    const negocioId = "negocio-gasto-195";
+    const cliente = "cliente-gasto-195";
+    await seedAdminNotif(admin, negocioId);
+    await seedClienteNotif(cliente, 19501, negocioId);
+    const dbAdmin = testEnvironment.authenticatedContext(admin).firestore();
+    await assertFails(
+        setDoc(doc(dbAdmin, "gastos", "195000001"), {
+            negocioId: "otro-negocio",
+            idGasto: 195000001,
+            concepto: "Alquiler",
+            importe: 500,
+            fecha: 1000
+        })
+    );
+    await testEnvironment.withSecurityRulesDisabled(async (context) => {
+        await setDoc(doc(context.firestore(), "gastos", "195000002"), {
+            negocioId,
+            idGasto: 195000002,
+            concepto: "Luz",
+            importe: 80,
+            fecha: 1000
+        });
+    });
+    const dbCliente = testEnvironment.authenticatedContext(cliente).firestore();
+    await assertFails(getDoc(doc(dbCliente, "gastos", "195000002")));
+    await assertFails(getDocs(collection(dbCliente, "gastos")));
+    await assertFails(
+        setDoc(doc(dbCliente, "gastos", "195000003"), {
+            negocioId,
+            idGasto: 195000003,
+            concepto: "Luz",
+            importe: 80,
+            fecha: 1000
+        })
+    );
+    await assertFails(
+        updateDoc(doc(dbCliente, "gastos", "195000002"), { importe: 1 })
+    );
+    await assertFails(deleteDoc(doc(dbCliente, "gastos", "195000002")));
+});
+
+test("PRUEBA 196: el ADMIN de otro negocio no puede leer, editar ni eliminar gastos ajenos -> DENY", async () => {
+    const adminAjeno = "admin-gasto-196";
+    const negocioId = "negocio-gasto-196";
+    await seedAdminNotif(adminAjeno, "negocio-ajeno-196");
+    await testEnvironment.withSecurityRulesDisabled(async (context) => {
+        await setDoc(doc(context.firestore(), "gastos", "196000001"), {
+            negocioId,
+            idGasto: 196000001,
+            concepto: "Alquiler",
+            importe: 500,
+            fecha: 1000
+        });
+    });
+    const db = testEnvironment.authenticatedContext(adminAjeno).firestore();
+    await assertFails(getDoc(doc(db, "gastos", "196000001")));
+    await assertFails(
+        updateDoc(doc(db, "gastos", "196000001"), { importe: 1 })
+    );
+    await assertFails(deleteDoc(doc(db, "gastos", "196000001")));
+});
+
+test("PRUEBA 197: el ADMIN propietario crea, actualiza y elimina movimientos -> ALLOW", async () => {
+    const admin = "admin-mov-197";
+    const negocioId = "negocio-mov-197";
+    const idMovimiento = 197000001;
+    await seedAdminNotif(admin, negocioId);
+    const db = testEnvironment.authenticatedContext(admin).firestore();
+    await assertSucceeds(
+        setDoc(doc(db, "movimientos", String(idMovimiento)), {
+            negocioId,
+            idMovimiento,
+            idCliente: 19701,
+            nombreCliente: "Ana",
+            apellidosCliente: "García",
+            dniCliente: "197X",
+            servicios: [19702],
+            fechaInicio: 1000,
+            fechaFin: 2000,
+            fechaRegistro: 500,
+            precioFinal: 30,
+            estado: "PENDIENTE",
+            fechaPago: null,
+            metodoPago: null,
+            observaciones: null
+        })
+    );
+    await assertSucceeds(
+        updateDoc(doc(db, "movimientos", String(idMovimiento)), {
+            estado: "PAGADO",
+            fechaPago: Timestamp.fromMillis(1500),
+            metodoPago: "EFECTIVO"
+        })
+    );
+    await assertSucceeds(getDoc(doc(db, "movimientos", String(idMovimiento))));
+    await assertSucceeds(
+        getDocs(
+            query(
+                collection(db, "movimientos"),
+                where("negocioId", "==", negocioId)
+            )
+        )
+    );
+    await assertSucceeds(deleteDoc(doc(db, "movimientos", String(idMovimiento))));
+});
+
+test("PRUEBA 198: el ADMIN actualiza el resumen económico del cliente tras recalcular -> ALLOW", async () => {
+    const admin = "admin-mov-198";
+    const negocioId = "negocio-mov-198";
+    const clienteId = 19801;
+    await seedAdminNotif(admin, negocioId);
+    await testEnvironment.withSecurityRulesDisabled(async (context) => {
+        await setDoc(
+            doc(context.firestore(), "clientes", String(clienteId)),
+            fichaCliente(clienteId, negocioId, null, "198X")
+        );
+    });
+    const db = testEnvironment.authenticatedContext(admin).firestore();
+    await assertSucceeds(
+        updateDoc(doc(db, "clientes", String(clienteId)), {
+            moroso: true,
+            deuda: 30,
+            fechaEntradaMorosidad: Timestamp.fromMillis(1500),
+            fechaInicioActual: Timestamp.fromMillis(1000),
+            fechaFinActual: Timestamp.fromMillis(2000)
+        })
+    );
+});
+
+test("PRUEBA 199: el CLIENTE no puede escribir ni leer movimientos -> DENY", async () => {
+    const cliente = "cliente-mov-199";
+    const negocioId = "negocio-mov-199";
+    await seedClienteNotif(cliente, 19901, negocioId);
+    await testEnvironment.withSecurityRulesDisabled(async (context) => {
+        await setDoc(doc(context.firestore(), "movimientos", "199000001"), {
+            negocioId,
+            idMovimiento: 199000001,
+            idCliente: 19901,
+            precioFinal: 30,
+            estado: "PENDIENTE"
+        });
+    });
+    const db = testEnvironment.authenticatedContext(cliente).firestore();
+    await assertFails(getDoc(doc(db, "movimientos", "199000001")));
+    await assertFails(
+        setDoc(doc(db, "movimientos", "199000002"), {
+            negocioId,
+            idMovimiento: 199000002,
+            idCliente: 19901,
+            precioFinal: 30,
+            estado: "PENDIENTE"
+        })
+    );
+    await assertFails(
+        updateDoc(doc(db, "movimientos", "199000001"), { estado: "PAGADO" })
+    );
+    await assertFails(deleteDoc(doc(db, "movimientos", "199000001")));
+});
+
+test("PRUEBA 200: el ADMIN no puede escribir movimientos de otro negocio -> DENY", async () => {
+    const admin = "admin-mov-200";
+    const negocioId = "negocio-mov-200";
+    await seedAdminNotif(admin, "negocio-ajeno-200");
+    await testEnvironment.withSecurityRulesDisabled(async (context) => {
+        await setDoc(doc(context.firestore(), "movimientos", "200000001"), {
+            negocioId,
+            idMovimiento: 200000001,
+            idCliente: 20001,
+            precioFinal: 30,
+            estado: "PENDIENTE"
+        });
+    });
+    const db = testEnvironment.authenticatedContext(admin).firestore();
+    await assertFails(getDoc(doc(db, "movimientos", "200000001")));
+    await assertFails(
+        setDoc(doc(db, "movimientos", "200000002"), {
+            negocioId,
+            idMovimiento: 200000002,
+            idCliente: 20001,
+            precioFinal: 30,
+            estado: "PENDIENTE"
+        })
+    );
+    await assertFails(
+        updateDoc(doc(db, "movimientos", "200000001"), { estado: "PAGADO" })
+    );
+    await assertFails(deleteDoc(doc(db, "movimientos", "200000001")));
+});
+
+test("PRUEBA 201: rutinas - ADMIN CRUD y CLIENTE consulta generales/propias -> ALLOW", async () => {
+    const admin = "admin-rutina-201";
+    const negocioId = "negocio-rutina-201";
+    const clienteUid = "cliente-rutina-201";
+    const clienteId = 20101;
+    await seedAdminNotif(admin, negocioId);
+    await seedClienteNotif(clienteUid, clienteId, negocioId);
+    const dbAdmin = testEnvironment.authenticatedContext(admin).firestore();
+    const general = {
+        idRutina: 201000001,
+        negocioId,
+        nombre: "Rutina general",
+        descripcion: "Para todos",
+        idCliente: null,
+        dias: ["MONDAY", "WEDNESDAY"],
+        ejercicios: ["Press banca 4x10"],
+        activa: true,
+        fechaCreacion: 1000,
+        fechaActualizacion: 1000
+    };
+    const propia = {
+        ...general,
+        idRutina: 201000002,
+        nombre: "Rutina de cliente",
+        idCliente: clienteId
+    };
+    const ajena = {
+        ...general,
+        idRutina: 201000003,
+        nombre: "Rutina de otro",
+        idCliente: 20102
+    };
+    await assertSucceeds(setDoc(doc(dbAdmin, "rutinas", "201000001"), general));
+    await assertSucceeds(setDoc(doc(dbAdmin, "rutinas", "201000002"), propia));
+    await assertSucceeds(setDoc(doc(dbAdmin, "rutinas", "201000003"), ajena));
+    await assertSucceeds(
+        updateDoc(doc(dbAdmin, "rutinas", "201000001"), {
+            nombre: "Rutina general actualizada",
+            fechaActualizacion: 2000
+        })
+    );
+    const dbCliente = testEnvironment.authenticatedContext(clienteUid).firestore();
+    await assertSucceeds(getDoc(doc(dbCliente, "rutinas", "201000001")));
+    await assertSucceeds(getDoc(doc(dbCliente, "rutinas", "201000002")));
+    await assertFails(getDoc(doc(dbCliente, "rutinas", "201000003")));
+    await assertSucceeds(
+        getDocs(
+            query(
+                collection(dbCliente, "rutinas"),
+                where("negocioId", "==", negocioId),
+                where("activa", "==", true),
+                where("idCliente", "==", null)
+            )
+        )
+    );
+    await assertSucceeds(
+        getDocs(
+            query(
+                collection(dbCliente, "rutinas"),
+                where("negocioId", "==", negocioId),
+                where("activa", "==", true),
+                where("idCliente", "==", clienteId)
+            )
+        )
+    );
+    await assertFails(
+        setDoc(doc(dbCliente, "rutinas", "201000004"), {
+            ...general,
+            idRutina: 201000004
+        })
+    );
+    await assertSucceeds(deleteDoc(doc(dbAdmin, "rutinas", "201000003")));
+});
+
+test("PRUEBA 202: rutinas - ADMIN de otro negocio no accede -> DENY", async () => {
+    const adminAjeno = "admin-rutina-202";
+    const negocioId = "negocio-rutina-202";
+    await seedAdminNotif(adminAjeno, "negocio-ajeno-202");
+    await testEnvironment.withSecurityRulesDisabled(async (context) => {
+        await setDoc(doc(context.firestore(), "rutinas", "202000001"), {
+            idRutina: 202000001,
+            negocioId,
+            nombre: "Rutina",
+            descripcion: "",
+            idCliente: null,
+            dias: ["MONDAY"],
+            ejercicios: ["Ejercicio"],
+            activa: true,
+            fechaCreacion: 1,
+            fechaActualizacion: 1
+        });
+    });
+    const db = testEnvironment.authenticatedContext(adminAjeno).firestore();
+    await assertFails(getDoc(doc(db, "rutinas", "202000001")));
+    await assertFails(
+        setDoc(doc(db, "rutinas", "202000002"), {
+            idRutina: 202000002,
+            negocioId,
+            nombre: "Rutina",
+            descripcion: "",
+            idCliente: null,
+            dias: ["MONDAY"],
+            ejercicios: ["Ejercicio"],
+            activa: true,
+            fechaCreacion: 1,
+            fechaActualizacion: 1
+        })
+    );
+    await assertFails(deleteDoc(doc(db, "rutinas", "202000001")));
+});
+
+test("PRUEBA 203: accesos - ADMIN crea/lista y CLIENTE solo los suyos -> ALLOW/DENY", async () => {
+    const admin = "admin-access-203";
+    const negocioId = "negocio-access-203";
+    const clienteUid = "cliente-access-203";
+    const otroUid = "otro-access-203";
+    await seedAdminNotif(admin, negocioId);
+    await seedClienteNotif(clienteUid, 20301, negocioId);
+    await seedClienteNotif(otroUid, 20302, negocioId);
+    const dbAdmin = testEnvironment.authenticatedContext(admin).firestore();
+    const acceso = {
+        idAcceso: 203000001,
+        negocioId,
+        idCliente: 20301,
+        nombreCliente: "Cliente",
+        dniCliente: "203X",
+        resultado: "PERMITIDO",
+        motivo: null,
+        fecha: 1000,
+        registradoPor: admin
+    };
+    await assertSucceeds(setDoc(doc(dbAdmin, "accesos", "203000001"), acceso));
+    await assertSucceeds(getDoc(doc(dbAdmin, "accesos", "203000001")));
+    await assertSucceeds(
+        getDocs(
+            query(
+                collection(dbAdmin, "accesos"),
+                where("negocioId", "==", negocioId)
+            )
+        )
+    );
+    const dbCliente = testEnvironment.authenticatedContext(clienteUid).firestore();
+    await assertSucceeds(getDoc(doc(dbCliente, "accesos", "203000001")));
+    await assertSucceeds(
+        getDocs(
+            query(
+                collection(dbCliente, "accesos"),
+                where("negocioId", "==", negocioId),
+                where("idCliente", "==", 20301)
+            )
+        )
+    );
+    const dbOtro = testEnvironment.authenticatedContext(otroUid).firestore();
+    await assertFails(getDoc(doc(dbOtro, "accesos", "203000001")));
+    await assertFails(
+        setDoc(doc(dbCliente, "accesos", "203000002"), {
+            ...acceso,
+            idAcceso: 203000002
+        })
+    );
+    await assertFails(
+        updateDoc(doc(dbAdmin, "accesos", "203000001"), { resultado: "DENEGADO" })
+    );
+    await assertFails(deleteDoc(doc(dbAdmin, "accesos", "203000001")));
+});
+
+test("PRUEBA 204: accesos - ADMIN de otro negocio no accede y validación de payload -> DENY", async () => {
+    const admin = "admin-access-204";
+    const negocioId = "negocio-access-204";
+    await seedAdminNotif(admin, negocioId);
+    const db = testEnvironment.authenticatedContext(admin).firestore();
+    await assertFails(
+        setDoc(doc(db, "accesos", "204000001"), {
+            idAcceso: 204000001,
+            negocioId,
+            idCliente: 20401,
+            nombreCliente: "Cliente",
+            dniCliente: "204X",
+            resultado: "OTRO",
+            motivo: null,
+            fecha: 1000,
+            registradoPor: admin
+        })
+    );
+    await assertFails(
+        setDoc(doc(db, "accesos", "204000002"), {
+            idAcceso: 999,
+            negocioId,
+            idCliente: 20401,
+            nombreCliente: "Cliente",
+            dniCliente: "204X",
+            resultado: "PERMITIDO",
+            motivo: null,
+            fecha: 1000,
+            registradoPor: admin
+        })
+    );
+});
+
+test("PRUEBA 205: tombstones de eliminación - ADMIN crea/lista/borra, otro negocio y CLIENTE DENY", async () => {
+    const admin = "admin-tomb-205";
+    const negocioId = "negocio-tomb-205";
+    const adminAjeno = "admin-tomb-205-ajeno";
+    const cliente = "cliente-tomb-205";
+    await seedAdminNotif(admin, negocioId);
+    await seedAdminNotif(adminAjeno, "negocio-ajeno-205");
+    await seedClienteNotif(cliente, 20501, negocioId);
+    const db = testEnvironment.authenticatedContext(admin).firestore();
+    await assertSucceeds(
+        setDoc(doc(db, "movimientos_eliminados", "205000001"), {
+            negocioId,
+            idMovimiento: 205000001,
+            fechaEliminacion: Timestamp.now()
+        })
+    );
+    await assertSucceeds(
+        getDocs(
+            query(
+                collection(db, "movimientos_eliminados"),
+                where("negocioId", "==", negocioId)
+            )
+        )
+    );
+    await assertSucceeds(
+        setDoc(doc(db, "gastos_eliminados", "205000002"), {
+            negocioId,
+            idGasto: 205000002,
+            fechaEliminacion: Timestamp.now()
+        })
+    );
+    await assertSucceeds(deleteDoc(doc(db, "movimientos_eliminados", "205000001")));
+    await assertSucceeds(deleteDoc(doc(db, "gastos_eliminados", "205000002")));
+
+    const dbAjeno = testEnvironment.authenticatedContext(adminAjeno).firestore();
+    await assertFails(
+        setDoc(doc(dbAjeno, "movimientos_eliminados", "205000003"), {
+            negocioId,
+            idMovimiento: 205000003,
+            fechaEliminacion: Timestamp.now()
+        })
+    );
+    const dbCliente = testEnvironment.authenticatedContext(cliente).firestore();
+    await assertFails(
+        setDoc(doc(dbCliente, "gastos_eliminados", "205000004"), {
+            negocioId,
+            idGasto: 205000004,
+            fechaEliminacion: Timestamp.now()
+        })
+    );
+});

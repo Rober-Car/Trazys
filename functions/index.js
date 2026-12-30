@@ -33,6 +33,7 @@ const {
 
 const { eliminarMiCuenta } = require("./lib/eliminacion");
 const { reservar, cancelarReserva } = require("./lib/reservas");
+const { importarBackupWeb } = require("./lib/backup");
 
 // Región cercana a España y límites razonables para los barridos.
 setGlobalOptions({ region: "europe-west1", maxInstances: 10 });
@@ -70,3 +71,7 @@ exports.eliminarMiCuenta = onCall((request) => eliminarMiCuenta(request));
 // context.auth.uid; `sesionId` es el único dato que envía la app.
 exports.reservar = onCall((request) => reservar(request));
 exports.cancelarReserva = onCall((request) => cancelarReserva(request));
+
+// Importación de copias de seguridad web con Admin SDK (puede crear clientes,
+// índices y reservas nuevas que las Firestore Rules no permiten al cliente web).
+exports.importarBackupWeb = onCall((request) => importarBackupWeb(request));

@@ -938,6 +938,183 @@ service cloud.firestore {
 
 
     // =========================================================
+    // GASTOS (espejo web de los gastos del negocio)
+    // =========================================================
+    match /gastos/{gastoId} {
+      allow get, list: if esAdmin()
+        && resource.data.negocioId == usuarioActual().negocioId;
+
+      allow create: if esAdmin()
+        && request.resource.data.negocioId == usuarioActual().negocioId
+        && request.resource.data.idGasto is int
+        && string(request.resource.data.idGasto) == gastoId
+        && request.resource.data.concepto is string
+        && request.resource.data.importe is number
+        && request.resource.data.fecha is int;
+
+      allow update: if esAdmin()
+        && resource.data.negocioId == usuarioActual().negocioId
+        && request.resource.data.negocioId == resource.data.negocioId
+        && request.resource.data.idGasto == resource.data.idGasto
+        && request.resource.data.concepto is string
+        && request.resource.data.importe is number
+        && request.resource.data.fecha is int;
+
+      allow delete: if esAdmin()
+        && resource.data.negocioId == usuarioActual().negocioId;
+    }
+
+
+    // =========================================================
+    // TOMBSTONES DE ELIMINACIÓN WEB (para que Android limpie Room)
+    // =========================================================
+    match /movimientos_eliminados/{movimientoId} {
+      allow get, list: if esAdmin()
+        && resource.data.negocioId == usuarioActual().negocioId;
+
+      allow create: if esAdmin()
+        && request.resource.data.negocioId == usuarioActual().negocioId
+        && request.resource.data.idMovimiento is int
+        && string(request.resource.data.idMovimiento) == movimientoId;
+
+      allow delete: if esAdmin()
+        && resource.data.negocioId == usuarioActual().negocioId;
+
+      allow update: if false;
+    }
+
+    match /gastos_eliminados/{gastoId} {
+      allow get, list: if esAdmin()
+        && resource.data.negocioId == usuarioActual().negocioId;
+
+      allow create: if esAdmin()
+        && request.resource.data.negocioId == usuarioActual().negocioId
+        && request.resource.data.idGasto is int
+        && string(request.resource.data.idGasto) == gastoId;
+
+      allow delete: if esAdmin()
+        && resource.data.negocioId == usuarioActual().negocioId;
+
+      allow update: if false;
+    }
+
+
+    // =========================================================
+    // RUTINAS (ADMIN gestiona; CLIENTE consulta las suyas o generales)
+    // =========================================================
+    match /rutinas/{rutinaId} {
+      allow get, list: if esAdmin()
+        && resource.data.negocioId == usuarioActual().negocioId;
+
+      allow get, list: if esCliente()
+        && usuarioActual().clienteId is int
+        && resource.data.negocioId == usuarioActual().negocioId
+        && resource.data.activa == true
+        && (resource.data.idCliente == null
+            || resource.data.idCliente == usuarioActual().clienteId);
+
+      allow create: if esAdmin()
+        && usuarioActual().negocioId is string
+        && request.resource.data.keys().hasOnly([
+             "idRutina",
+             "negocioId",
+             "nombre",
+             "descripcion",
+             "idCliente",
+             "dias",
+             "ejercicios",
+             "activa",
+             "fechaCreacion",
+             "fechaActualizacion"
+           ])
+        && request.resource.data.negocioId == usuarioActual().negocioId
+        && request.resource.data.idRutina is int
+        && string(request.resource.data.idRutina) == rutinaId
+        && request.resource.data.nombre is string
+        && request.resource.data.nombre.size() > 0
+        && request.resource.data.descripcion is string
+        && (request.resource.data.idCliente == null
+            || request.resource.data.idCliente is int)
+        && request.resource.data.dias is list
+        && request.resource.data.ejercicios is list
+        && request.resource.data.activa is bool
+        && request.resource.data.fechaCreacion is int
+        && request.resource.data.fechaActualizacion is int;
+
+      allow update: if esAdmin()
+        && resource.data.negocioId == usuarioActual().negocioId
+        && request.resource.data.keys().hasOnly([
+             "idRutina",
+             "negocioId",
+             "nombre",
+             "descripcion",
+             "idCliente",
+             "dias",
+             "ejercicios",
+             "activa",
+             "fechaCreacion",
+             "fechaActualizacion"
+           ])
+        && request.resource.data.negocioId == resource.data.negocioId
+        && request.resource.data.idRutina == resource.data.idRutina
+        && request.resource.data.nombre is string
+        && request.resource.data.nombre.size() > 0
+        && request.resource.data.descripcion is string
+        && (request.resource.data.idCliente == null
+            || request.resource.data.idCliente is int)
+        && request.resource.data.dias is list
+        && request.resource.data.ejercicios is list
+        && request.resource.data.activa is bool
+        && request.resource.data.fechaCreacion is int
+        && request.resource.data.fechaActualizacion is int;
+
+      allow delete: if esAdmin()
+        && resource.data.negocioId == usuarioActual().negocioId;
+    }
+
+
+    // =========================================================
+    // TRAZYS ACCESS (registro de check-in de clientes)
+    // =========================================================
+    match /accesos/{accesoId} {
+      allow get, list: if esAdmin()
+        && resource.data.negocioId == usuarioActual().negocioId;
+
+      allow get, list: if esCliente()
+        && usuarioActual().clienteId is int
+        && resource.data.negocioId == usuarioActual().negocioId
+        && resource.data.idCliente == usuarioActual().clienteId;
+
+      allow create: if esAdmin()
+        && usuarioActual().negocioId is string
+        && request.resource.data.keys().hasOnly([
+             "idAcceso",
+             "negocioId",
+             "idCliente",
+             "nombreCliente",
+             "dniCliente",
+             "resultado",
+             "motivo",
+             "fecha",
+             "registradoPor"
+           ])
+        && request.resource.data.negocioId == usuarioActual().negocioId
+        && request.resource.data.idAcceso is int
+        && string(request.resource.data.idAcceso) == accesoId
+        && request.resource.data.idCliente is int
+        && request.resource.data.nombreCliente is string
+        && request.resource.data.dniCliente is string
+        && request.resource.data.resultado in ["PERMITIDO", "DENEGADO"]
+        && (request.resource.data.motivo == null
+            || request.resource.data.motivo is string)
+        && request.resource.data.fecha is int
+        && request.resource.data.registradoPor is string;
+
+      allow update, delete: if false;
+    }
+
+
+    // =========================================================
     // CLASES
     // =========================================================
 
