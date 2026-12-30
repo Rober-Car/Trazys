@@ -22,6 +22,7 @@ import com.roberto.gestorpro.data.repository.MovimientoRepository
 import com.roberto.gestorpro.data.repository.PreferencesRepository
 import com.roberto.gestorpro.data.repository.ReservaRepository
 import com.roberto.gestorpro.data.repository.ServicioRepository
+import com.roberto.gestorpro.data.repository.SincronizadorCambiosWeb
 import com.roberto.gestorpro.model.Cliente
 import com.roberto.gestorpro.model.EstadoCliente
 import com.roberto.gestorpro.util.IdCliente
@@ -84,7 +85,8 @@ class ClienteViewModel @Inject constructor(
     private val storage: FirebaseStorage,
     private val fotoClienteCache: FotoClienteCache,
     private val autenticacionRepository: AutenticacionRepository,
-    private val preferencesRepository: PreferencesRepository
+    private val preferencesRepository: PreferencesRepository,
+    private val sincronizadorCambiosWeb: SincronizadorCambiosWeb
 ) : ViewModel() {
 
     /**
@@ -694,6 +696,11 @@ class ClienteViewModel @Inject constructor(
      * No escribe en Firestore (solo lectura remota + inserción local).
      */
     fun incorporarClientesRemotos() {
+        // Al entrar en Clientes también se incorporan los movimientos/gastos
+        // creados o editados desde Trazys Web, no solo las fichas remotas.
+        viewModelScope.launch {
+            sincronizadorCambiosWeb.sincronizarSiProcede()
+        }
         viewModelScope.launch {
             try {
                 val remotos = clienteRemotoRepository.obtenerClientesRemotosDelNegocio()

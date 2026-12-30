@@ -1,6 +1,7 @@
 package com.roberto.gestorpro.util
 
 import com.google.firebase.Timestamp
+import com.roberto.gestorpro.data.entity.GastoEntity
 import com.roberto.gestorpro.data.entity.MovimientoEntity
 import com.roberto.gestorpro.data.entity.ReservaEntity
 import com.roberto.gestorpro.data.entity.ServicioEntity
@@ -144,6 +145,30 @@ object HidratacionMapeadores {
             // Marca de creación (frontera de etapa). Los documentos antiguos sin
             // el campo se tratan como anteriores a la etapa (0).
             fechaRegistro = comoLong(datos["fechaRegistro"]) ?: 0L
+        )
+    }
+
+    /**
+     * gastoDeDocumento
+     * ----------------
+     * Convierte un documento de `gastos/{idGasto}` en GastoEntity conservando
+     * el idGasto original y el negocio esperado.
+     */
+    fun gastoDeDocumento(
+        datos: Map<String, Any?>,
+        negocioIdEsperado: String
+    ): GastoEntity? {
+        if (datos["negocioId"] != negocioIdEsperado) return null
+        val idGasto = comoInt(datos["idGasto"]) ?: return null
+        val concepto = datos["concepto"] as? String ?: return null
+        val importe = comoDouble(datos["importe"]) ?: return null
+        val fecha = comoLong(datos["fecha"]) ?: return null
+        return GastoEntity(
+            idGasto = idGasto,
+            concepto = concepto,
+            importe = importe,
+            fecha = fecha,
+            observaciones = datos["observaciones"] as? String
         )
     }
 

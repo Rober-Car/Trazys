@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.roberto.gestorpro.data.entity.MovimientoEntity
 import com.roberto.gestorpro.data.repository.MovimientoRepository
+import com.roberto.gestorpro.data.repository.SincronizadorCambiosWeb
 import com.roberto.gestorpro.model.EstadoMovimiento
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -57,7 +58,8 @@ class MovimientoViewModel @Inject constructor(
      * Sirve para que el ViewModel acceda a la base de datos a través del repositorio,
      * sin conocer los detalles de implementación del DAO.
      */
-    private val movimientoRepository: MovimientoRepository
+    private val movimientoRepository: MovimientoRepository,
+    private val sincronizadorCambiosWeb: SincronizadorCambiosWeb
 ) : ViewModel() {
 
     /* ============================================================
@@ -104,6 +106,11 @@ class MovimientoViewModel @Inject constructor(
      * 4. Cada vez que la BD cambia, actualiza _movimientos con la nueva lista.
      */
     fun cargarMovimientosPorCliente(idCliente: Int) {
+        // Al abrir la ficha/economía del cliente se descargan los cambios
+        // económicos hechos desde Trazys Web antes de observar Room.
+        viewModelScope.launch {
+            sincronizadorCambiosWeb.sincronizarSiProcede()
+        }
 
         /**
          * viewModelScope.launch

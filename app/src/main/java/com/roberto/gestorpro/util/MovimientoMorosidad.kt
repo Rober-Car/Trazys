@@ -102,8 +102,10 @@ object MovimientoMorosidad {
 
     /**
      * Morosidad por FECHA: el período más reciente de la etapa actual ya venció
-     * (`fechaFinActual < ahora`). NO depende del estado de pago del movimiento
-     * (los PENDIENTES no la impiden) y NO usa `fechaPago`.
+     * en un día anterior (`día(fechaFinActual) < día(ahora)`). El día de
+     * vencimiento todavía no es moroso; pasa al día siguiente. NO depende del
+     * estado de pago del movimiento (los PENDIENTES no la impiden) y NO usa
+     * `fechaPago`.
      */
     fun morosidadPorFecha(
         movimientos: List<MovimientoEntity>,
@@ -111,7 +113,17 @@ object MovimientoMorosidad {
         inicioEtapa: Long? = null
     ): Boolean {
         val fin = fechaFinActualDe(movimientos, inicioEtapa) ?: return false
-        return fin < ahora
+        return inicioDelDia(fin) < inicioDelDia(ahora)
+    }
+
+    private fun inicioDelDia(millis: Long): Long {
+        val zona = java.time.ZoneId.systemDefault()
+        return java.time.Instant.ofEpochMilli(millis)
+            .atZone(zona)
+            .toLocalDate()
+            .atStartOfDay(zona)
+            .toInstant()
+            .toEpochMilli()
     }
 
     /**

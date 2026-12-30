@@ -17,6 +17,7 @@ import com.roberto.gestorpro.data.repository.DesactivacionServicioSincronizador
 import com.roberto.gestorpro.data.repository.HidratadorCacheLocal
 import com.roberto.gestorpro.data.repository.MovimientoRepository
 import com.roberto.gestorpro.data.repository.PreferencesRepository
+import com.roberto.gestorpro.data.repository.SincronizadorCambiosWeb
 import com.roberto.gestorpro.model.TipoUsuario
 import com.roberto.gestorpro.navigation.Routes
 import com.roberto.gestorpro.util.IdiomaAplicacion
@@ -40,6 +41,7 @@ class MainViewModel @Inject constructor(
     private val movimientoRepository: MovimientoRepository,
     private val preparadorLocalCuenta: PreparadorLocalCuenta,
     private val hidratadorCacheLocal: HidratadorCacheLocal,
+    private val sincronizadorCambiosWeb: SincronizadorCambiosWeb,
     private val desactivacionServicioSincronizador: DesactivacionServicioSincronizador,
     private val dispositivoAdminRepository: DispositivoAdminRepository
 ) : ViewModel() {
@@ -284,6 +286,20 @@ class MainViewModel @Inject constructor(
     private fun lanzarHidratacionSiProcede() {
         viewModelScope.launch {
             hidratadorCacheLocal.hidratarSiNecesario()
+            sincronizadorCambiosWeb.sincronizarSiProcede()
+        }
+    }
+
+    /**
+     * sincronizarCambiosWeb
+     * ---------------------
+     * Descarga a Room los movimientos/gastos modificados desde Trazys Web.
+     * Se invoca al volver a primer plano (MainActivity.onResume); es
+     * best-effort y no bloquea la UI.
+     */
+    fun sincronizarCambiosWeb() {
+        viewModelScope.launch {
+            sincronizadorCambiosWeb.sincronizarSiProcede()
         }
     }
 

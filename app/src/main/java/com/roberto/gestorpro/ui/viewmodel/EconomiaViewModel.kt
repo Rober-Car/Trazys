@@ -9,6 +9,7 @@ import com.roberto.gestorpro.data.repository.ClienteRepository
 import com.roberto.gestorpro.data.repository.GastoRepository
 import com.roberto.gestorpro.data.repository.MovimientoRepository
 import com.roberto.gestorpro.data.repository.ServicioRepository
+import com.roberto.gestorpro.data.repository.SincronizadorCambiosWeb
 import com.roberto.gestorpro.model.MetodoPago
 import com.roberto.gestorpro.util.MovimientoPago
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -23,7 +24,8 @@ class EconomiaViewModel @Inject constructor(
     private val movimientoRepository: MovimientoRepository,
     private val gastoRepository: GastoRepository,
     private val clienteRepository: ClienteRepository,
-    private val servicioRepository: ServicioRepository
+    private val servicioRepository: ServicioRepository,
+    private val sincronizadorCambiosWeb: SincronizadorCambiosWeb
 ) : ViewModel() {
 
     private val _movimientos = MutableStateFlow<List<MovimientoEntity>>(emptyList())
@@ -54,6 +56,11 @@ class EconomiaViewModel @Inject constructor(
     val periodosPendientes: StateFlow<Set<Int>> = movimientoRepository.periodosPendientes
 
     fun cargarDatos() {
+        // Descarga los movimientos/gastos creados desde Trazys Web antes de
+        // observar Room, para que Economía muestre también esos registros.
+        viewModelScope.launch {
+            sincronizadorCambiosWeb.sincronizarSiProcede()
+        }
         viewModelScope.launch {
             clienteRepository.obtenerClientesRepo().collect { clientes ->
                 _clientesMap.value = clientes.associate { it.idCliente to "${it.nombre} ${it.apellidos}" }

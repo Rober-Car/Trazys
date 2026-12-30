@@ -36,6 +36,7 @@ class MovimientoRemotoRepository @Inject constructor(
 
     companion object {
         private const val COLECCION_MOVIMIENTOS = "movimientos"
+        private const val COLECCION_ELIMINADOS = "movimientos_eliminados"
         private const val TAG = "MovimientoRemotoRepository"
     }
 
@@ -210,9 +211,41 @@ class MovimientoRemotoRepository @Inject constructor(
     }
 
     /**
+     * obtenerMovimientosEliminadosRemotos
+     * -----------------------------------
+     * Lee los tombstones creados por la web al eliminar movimientos para que
+     * Android borre también esas filas de Room en la próxima sincronización.
+     */
+    suspend fun obtenerMovimientosEliminadosRemotos(): List<Int> {
+        val uid = auth.currentUser?.uid ?: return emptyList()
+        val negocioId = negocioIdDelAdmin(uid)
+        return db.collection(COLECCION_ELIMINADOS)
+            .whereEqualTo("negocioId", negocioId)
+            .get()
+            .esperar()
+            .documents
+            .mapNotNull { documento ->
+                (documento.data?.get("idMovimiento") as? Number)?.toInt()
+                    ?: documento.id.toIntOrNull()
+            }
+    }
+
+    suspend fun eliminarTombstoneMovimiento(idMovimiento: Int): ResultadoAutenticacion {
+        return try {
+            db.collection(COLECCION_ELIMINADOS)
+                .document(idMovimiento.toString())
+                .delete()
+                .esperar()
+            ResultadoAutenticacion(true, "Tombstone eliminado")
+        } catch (e: Exception) {
+            ResultadoAutenticacion(false, mensajeDe(e))
+        }
+    }
+
+    /**
      * mensajeDe
      * ---------
-     * Traduce los errores típicos de Firestore a mensajes en español.
+     * Traduce los errores t��picos de Firestore a mensajes en espa��ol.
      */
     private fun mensajeDe(e: Exception): String {
         return when {

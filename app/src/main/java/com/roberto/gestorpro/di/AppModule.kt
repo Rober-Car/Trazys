@@ -24,6 +24,7 @@ import com.google.firebase.storage.FirebaseStorage
 import com.roberto.gestorpro.data.repository.PreferencesRepository
 import com.roberto.gestorpro.data.repository.ClaseRepository
 import com.roberto.gestorpro.data.repository.ClienteRepository
+import com.roberto.gestorpro.data.firebase.GastoRemotoRepository
 import com.roberto.gestorpro.data.repository.GastoRepository
 import com.roberto.gestorpro.data.repository.MovimientoRepository
 import com.roberto.gestorpro.data.repository.ReservaRepository
@@ -666,8 +667,11 @@ object AppModule {
     }
 
     @Provides
-    fun provideGastoRepository(gastoDao: GastoDao): GastoRepository {
-        return GastoRepository(gastoDao)
+    fun provideGastoRepository(
+        gastoDao: GastoDao,
+        gastoRemotoRepository: GastoRemotoRepository
+    ): GastoRepository {
+        return GastoRepository(gastoDao, gastoRemotoRepository)
     }
 
     @Provides
